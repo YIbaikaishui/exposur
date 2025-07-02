@@ -2,33 +2,40 @@ package main
 
 import (
 	"fmt"
+	"math/rand"
 	"os"
+	"time"
 
 	"github.com/diraiscan/cmd"
-	"github.com/diraiscan/internal/config"
-	"github.com/diraiscan/internal/utils"
+	"github.com/diraiscan/internal/pkg/config"
+	"github.com/diraiscan/internal/pkg/utils"
 
 	"github.com/joho/godotenv"
 )
 
 func main() {
-	// 优先加载.env环境变量
+	rand.Seed(time.Now().UnixNano()) // 在程序启动时调用一次 rand.Seed
 	_ = godotenv.Load()
 
-	// 初始化配置
 	if err := config.LoadConfig(""); err != nil {
 		fmt.Printf("警告: 无法加载配置文件: %v\n", err)
 	}
 
-	// 初始化日志
 	logConfig := config.GetConfig()
-	if err := utils.InitLogger(logConfig.LogDir, logConfig.LogLevel); err != nil {
+	if err := utils.InitLogger(logConfig.Logging.Dir, logConfig.Logging.Level); err != nil {
 		fmt.Printf("警告: 无法初始化日志: %v\n", err)
 	}
 
-	// 执行命令
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Printf("Main 中捕获到 Panic: %v\n", r)
+			// 可以在这里添加更详细的堆栈跟踪打印
+			os.Exit(2) // 使用与 panic 相同的退出码
+		}
+	}()
+
 	if err := cmd.Execute(); err != nil {
-		fmt.Println(err)
+		fmt.Printf("cmd.Execute() 返回错误: %v\n", err)
 		os.Exit(1)
 	}
 }
