@@ -3,16 +3,31 @@ package model
 import (
 	"context"
 	"fmt"
+	"io"
 	"math/rand"
 	"net/url"
+	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/diraiscan/internal/pkg/utils"
-
+	"github.com/exposur/exposur/internal/pkg/utils"
 	"github.com/valyala/fasthttp"
+	"go.uber.org/zap"
 )
+
+// ProgressOut 扫描进度的输出目标（默认 stdout；JSON 模式下可切换为 stderr）
+var ProgressOut io.Writer = os.Stdout
+
+// maxJSBodyLen 结果中保留的 JS 正文预览长度
+const maxJSBodyLen = 1024
+
+// maxJSDerivedTasks JS 接口派生扫描任务的上限，防止异常 JS 文件导致扫描量爆炸
+const maxJSDerivedTasks = 2000
+
+// fileExtRe 匹配形如 ".php" ".html" 的文件扩展名
+var fileExtRe = regexp.MustCompile(`\.[a-zA-Z0-9]{1,10}$`)
 
 type Scanner struct {
 	Target            string
@@ -33,12 +48,28 @@ type Scanner struct {
 	AIEndpoint        string
 	Mode              string
 	TechDetect        string
-	InvalidSignatures []struct {
-		StatusCode    int
-		ContentLength int
-		BodyHash      string
-	}
-	UserAgents []string
+	InvalidSignatures []InvalidSignature
+	UserAgents        []string
+	// 以下为 v2 新增能力
+	MaxDepth   int      // 目录递归深度，0 表示只扫根（默认 2）
+	JSAnalysis bool     // 是否从 JS 文件中提取接口并回灌扫描（默认 true）
+	Extensions []string // 扩展名列表，如 ["php","bak","zip"]
+	ProxyURL   string   // 代理地址，如 http://127.0.0.1:8080 或 socks5://127.0.0.1:1080
+
+	fullWords []string // fullWordlist 的缓存，扫描启动时计算
+}
+
+// scanTask 描述一次待执行的请求任务
+type scanTask struct {
+	url       string // 完整 URL
+	depth     int    // 所在目录层级（根为 0）
+	noRecurse bool   // 禁止对该任务结果再做目录递归（JS 接口任务默认允许，见 StartWithCallback）
+}
+
+// scanTaskResult 一次请求的产物
+type scanTaskResult struct {
+	result *Result
+	body   []byte // 仅在需要做 JS 分析时返回响应体
 }
 
 type RateLimiter struct {
@@ -77,7 +108,6 @@ func NewRateLimiter(rate int, per time.Duration) *RateLimiter {
 			}
 
 		}
-
 	}()
 
 	return rl
@@ -108,9 +138,11 @@ func NewScanner(target string, options ...func(*Scanner)) *Scanner {
 		},
 		StatusCodes:   map[int]bool{200: true, 403: true, 500: true},
 		ExcludeStatus: map[int]bool{404: true},
-		Retries:       3,
+		Retries:       1,
 		Mode:          "fast",
 		TechDetect:    "quick",
+		MaxDepth:      2,
+		JSAnalysis:    true,
 		UserAgents:    loadUserAgents(utils.AbsPath("data/user-agents.txt")),
 	}
 
@@ -173,7 +205,7 @@ func WithExcludeStatus(codes []int) func(*Scanner) {
 	}
 }
 
-func WithAI(enabled bool, model string, endpoint string) func(*Scanner) {
+func WithAI(enabled bool, model, endpoint string) func(*Scanner) {
 	return func(s *Scanner) {
 		s.AIEnabled = enabled
 		s.AIModel = model
@@ -187,12 +219,16 @@ func WithExcludeSize(size int) func(*Scanner) {
 	}
 }
 
+// WithRetries 设置网络错误时的重试次数
 func WithRetries(retries int) func(*Scanner) {
 	return func(s *Scanner) {
-		s.Retries = retries
+		if retries >= 0 {
+			s.Retries = retries
+		}
 	}
 }
 
+// WithDelay 设置相邻请求间的固定延迟
 func WithDelay(delay time.Duration) func(*Scanner) {
 	return func(s *Scanner) {
 		s.Delay = delay
@@ -217,139 +253,329 @@ func WithUserAgents(userAgents []string) func(*Scanner) {
 	}
 }
 
-func WithInvalidSignatures(signatures []struct {
-	StatusCode    int
-	ContentLength int
-	BodyHash      string
-}) func(*Scanner) {
+func WithInvalidSignatures(signatures []InvalidSignature) func(*Scanner) {
 	return func(s *Scanner) {
 		s.InvalidSignatures = signatures
 	}
 }
 
-// 定义回调函数类型，用于实时处理扫描结果
+// WithMaxDepth 设置目录递归深度（0 = 只扫根目录）
+func WithMaxDepth(depth int) func(*Scanner) {
+	return func(s *Scanner) {
+		if depth >= 0 {
+			s.MaxDepth = depth
+		}
+	}
+}
+
+// WithExtensions 设置扩展名列表（会为基础字典生成 路径.扩展名 变体）
+func WithExtensions(exts []string) func(*Scanner) {
+	return func(s *Scanner) {
+		s.Extensions = exts
+	}
+}
+
+// WithJSAnalysis 是否启用 JS 接口提取回灌
+func WithJSAnalysis(enabled bool) func(*Scanner) {
+	return func(s *Scanner) {
+		s.JSAnalysis = enabled
+	}
+}
+
+// WithProxy 设置 HTTP/SOCKS5 代理
+func WithProxy(proxyURL string) func(*Scanner) {
+	return func(s *Scanner) {
+		s.ProxyURL = proxyURL
+	}
+}
+
+// ResultCallback 实时处理扫描结果的回调
 type ResultCallback func(result Result)
 
 // Start 开始扫描并返回所有结果
 func (s *Scanner) Start() []Result {
-	// 使用默认的回调函数（不做任何操作）
 	return s.StartWithCallback(nil)
 }
 
-// StartWithCallback 开始扫描，并通过回调函数实时处理结果
+// StartWithCallback 开始扫描。
+// 扫描过程是一个动态工作队列：
+//  1. 初始字典生成根目录任务
+//  2. 发现目录资源时入队递归子任务（受 MaxDepth 限制）
+//  3. 发现 JS 文件时提取接口路径并作为新任务入队
 func (s *Scanner) StartWithCallback(callback ResultCallback) []Result {
-	var wg sync.WaitGroup
-	resultsChan := make(chan Result, s.Concurrency)
+	if len(s.Wordlist) == 0 {
+		return nil
+	}
+	s.init()
 
-	// 创建一个上下文，用于控制所有goroutine的生命周期
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel() // 确保在函数退出时取消所有goroutine
+	defer cancel()
 
-	// 计数器，用于显示进度
-	totalPaths := len(s.Wordlist)
-	processedPaths := 0
-	var processMutex sync.Mutex
+	root := rootURL(s.Target)
+	words := s.fullWordlist()
+	s.fullWords = words
 
-	// 启动工作协程池
+	visited := make(map[string]bool, len(words))
+	var pending []scanTask
+	// 初始字典生成根目录任务时同样去除前导斜杠拼接，保证 URL 干净
+	for _, w := range words {
+		u := joinPath(root, w)
+		if visited[u] {
+			continue
+		}
+		visited[u] = true
+		pending = append(pending, scanTask{url: u, depth: 0})
+	}
+	queued := len(pending)
+	completed := 0
+	requests := 0
+
+	taskCh := make(chan scanTask, s.Concurrency*2+16)
+	resultCh := make(chan Result, s.Concurrency*4+16)
+
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+
+	// worker 池：执行请求，根据结果派生后续任务
 	for i := 0; i < s.Concurrency; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			// 从 nextPath 获取路径，该函数现在接受上下文
-			for path := range s.nextPath(ctx) { // 直接在循环中处理来自 nextPath 的路径
+			for task := range taskCh {
+				out := s.scanTaskWithRetry(ctx, task)
+
+				var follow []scanTask
+				mu.Lock()
+				requests++
+				if out.result != nil {
+					follow = s.deriveTasks(ctx, task, out, visited)
+					pending = append(pending, follow...)
+					queued += len(follow)
+				}
+				completed++
+				mu.Unlock()
+
+				if out.result == nil {
+					continue
+				}
+				if callback != nil {
+					callback(*out.result)
+				}
 				select {
-				case <-ctx.Done(): // 检查上下文是否已取消
+				case resultCh <- *out.result:
+				case <-ctx.Done():
 					return
-				default:
-					result := s.scanPath(path)
-
-					// 更新进度计数
-					processMutex.Lock()
-					processedPaths++
-					processMutex.Unlock()
-
-					if result != nil {
-						select {
-						case resultsChan <- *result:
-							// 如果提供了回调函数，则调用它
-							if callback != nil {
-								callback(*result)
-							}
-						case <-ctx.Done(): // 再次检查，以防在发送结果时取消
-							return
-						}
-					}
 				}
 			}
 		}()
 	}
 
-	// 启动进度显示协程
+	// 分发器：把 pending 任务推入任务通道，全部完成后关闭
+	dispatcherDone := make(chan struct{})
 	go func() {
+		defer close(dispatcherDone)
+		ticker := time.NewTicker(15 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			mu.Lock()
+			for len(taskCh) < cap(taskCh) && len(pending) > 0 {
+				taskCh <- pending[0]
+				pending = pending[1:]
+			}
+			finished := completed >= queued && len(pending) == 0
+			mu.Unlock()
+
+			if finished {
+				close(taskCh)
+				return
+			}
+			<-ticker.C
+		}
+	}()
+
+	// 进度显示
+	progressDone := make(chan struct{})
+	go func() {
+		defer close(progressDone)
 		ticker := time.NewTicker(500 * time.Millisecond)
 		defer ticker.Stop()
-
 		for {
 			select {
 			case <-ticker.C:
-				processMutex.Lock()
-				current := processedPaths
-				processMutex.Unlock()
-
-				if current >= totalPaths {
-					return
+				mu.Lock()
+				done, total, sent := completed, queued, requests
+				mu.Unlock()
+				if total == 0 {
+					continue
 				}
-
-				// 计算并显示进度百分比
-				percent := float64(current) / float64(totalPaths) * 100
-				fmt.Printf("\r[进度] %.2f%% (%d/%d)    ", percent, current, totalPaths)
-			case <-ctx.Done():
+				percent := float64(done) / float64(total) * 100
+				if percent > 100 {
+					percent = 100
+				}
+				fmt.Fprintf(ProgressOut, "\r[进度] %6.2f%% (%d/%d 路径, 已发送 %d 请求)    ", percent, done, total, sent)
+			case <-dispatcherDone:
 				return
 			}
 		}
 	}()
 
-	// 单独的 goroutine 来等待所有工作协程完成并关闭 resultsChan
+	// 结果收集
 	go func() {
 		wg.Wait()
-		close(resultsChan)
+		close(resultCh)
 	}()
 
-	// 收集结果 (这个 goroutine 保持不变，但现在它会在 resultsChan 关闭后正确退出)
-	for result := range resultsChan {
+	for result := range resultCh {
 		s.mu.Lock()
 		s.Results = append(s.Results, result)
 		s.mu.Unlock()
 	}
 
-	// 清除进度显示的最后一行
-	fmt.Print("\r                                        \r")
+	<-dispatcherDone
+	<-progressDone
+	fmt.Fprint(ProgressOut, "\r                                        \r")
 
-	// 停止速率限制器（如果存在）
 	if s.RateLimit != nil {
 		s.RateLimit.Stop()
 	}
 	return s.Results
 }
 
-func (s *Scanner) nextPath(ctx context.Context) chan string {
-	pathChan := make(chan string, s.Concurrency) // 使用带缓冲的通道
-	go func() {
-		defer close(pathChan)
-		for _, path := range s.Wordlist {
-			select {
-			case pathChan <- path:
-			case <-ctx.Done(): // 检查上下文是否已取消
-				return
-			}
+// init 在扫描开始前完成默认值与代理注入
+func (s *Scanner) init() {
+	if s.Client == nil {
+		s.Client = &fasthttp.Client{MaxConnsPerHost: 1000}
+	}
+	if s.Client.ReadTimeout <= 0 {
+		s.Client.ReadTimeout = s.Timeout
+	}
+	if s.Client.WriteTimeout <= 0 {
+		s.Client.WriteTimeout = s.Timeout
+	}
+	if s.Retries < 0 {
+		s.Retries = 0
+	}
+	if s.MaxDepth < 0 {
+		s.MaxDepth = 0
+	}
+
+	if s.ProxyURL != "" {
+		dial, err := newProxyDialer(s.ProxyURL, s.Timeout)
+		if err != nil {
+			utils.Error("代理配置无效，将直连目标",
+				zap.String("proxy", s.ProxyURL),
+				zap.String("error", err.Error()),
+			)
+		} else if dial != nil {
+			s.Client.Dial = dial
 		}
-	}()
-	return pathChan
+	}
 }
 
-func (s *Scanner) scanPath(path string) *Result {
-	fullURL := fmt.Sprintf("%s%s", s.Target, path)
+// fullWordlist 返回参与扫描的完整词表：基础词 + 扩展名变体
+func (s *Scanner) fullWordlist() []string {
+	if len(s.Extensions) == 0 {
+		return s.Wordlist
+	}
+	out := make([]string, 0, len(s.Wordlist)*(len(s.Extensions)+1))
+	seen := make(map[string]bool, cap(out))
+	add := func(w string) {
+		if seen[w] {
+			return
+		}
+		seen[w] = true
+		out = append(out, w)
+	}
+	for _, w := range s.Wordlist {
+		add(w)
+		if fileExtRe.MatchString(w) {
+			continue // 已有扩展名的词不再追加变体
+		}
+		for _, ext := range s.Extensions {
+			add(w + "." + strings.TrimPrefix(ext, "."))
+		}
+	}
+	return out
+}
 
+// deriveTasks 根据一次扫描结果派生后续任务（目录递归 / JS 接口回灌）
+func (s *Scanner) deriveTasks(ctx context.Context, task scanTask, out scanTaskResult, visited map[string]bool) []scanTask {
+	result := out.result
+	var follow []scanTask
+
+	// JS 接口回灌：从响应体提取路径，入队新任务
+	if s.JSAnalysis && len(out.body) > 0 && IsJSContent(result.Headers["Content-Type"], result.URL) {
+		host := hostnameOf(result.URL)
+		endpoints := ExtractJSEndpoints(out.body, host)
+		root := rootURL(result.URL)
+		for _, ep := range endpoints {
+			if len(follow) >= maxJSDerivedTasks {
+				utils.Warn("JS 接口提取数量达到上限，剩余接口已忽略", zap.String("url", result.URL))
+				break
+			}
+			if len(follow) >= maxJSDerivedTasks {
+				break
+			}
+			u := joinPath(root, ep)
+			if visited[u] {
+				continue
+			}
+			visited[u] = true
+			follow = append(follow, scanTask{url: u, depth: task.depth})
+		}
+		if len(endpoints) >= maxJSDerivedTasks {
+			utils.Warn("JS 接口提取数量达到上限，剩余接口已忽略", zap.String("url", result.URL))
+		}
+	}
+
+	// 目录递归：发现目录资源后入队子目录扫描
+	if !task.noRecurse && task.depth < s.MaxDepth && looksLikeDirectory(task.url, result) {
+		base := ensureTrailingSlash(task.url)
+		for _, w := range s.fullWords {
+			if len(follow) >= maxJSDerivedTasks {
+				break
+			}
+			u := joinPath(base, w)
+			if visited[u] {
+				continue
+			}
+			visited[u] = true
+			follow = append(follow, scanTask{url: u, depth: task.depth + 1})
+		}
+	}
+
+	return follow
+}
+
+// scanTaskWithRetry 执行单个任务，网络错误时按 Retries 重试
+func (s *Scanner) scanTaskWithRetry(ctx context.Context, task scanTask) scanTaskResult {
+	var lastErr error
+	for attempt := 0; attempt <= s.Retries; attempt++ {
+		if ctx.Err() != nil {
+			return scanTaskResult{}
+		}
+		if s.RateLimit != nil {
+			s.RateLimit.Take()
+		}
+		if s.Delay > 0 {
+			time.Sleep(s.Delay)
+		}
+
+		out, err := s.doRequest(task.url)
+		if err == nil {
+			return out
+		}
+		lastErr = err
+		if attempt < s.Retries {
+			time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)
+		}
+	}
+	_ = lastErr // 网络错误不进入结果集，避免噪音
+	return scanTaskResult{}
+}
+
+// doRequest 发送一次 GET 请求并按过滤规则判定是否为有效结果
+func (s *Scanner) doRequest(fullURL string) (scanTaskResult, error) {
 	req := fasthttp.AcquireRequest()
 	resp := fasthttp.AcquireResponse()
 	defer fasthttp.ReleaseRequest(req)
@@ -358,56 +584,38 @@ func (s *Scanner) scanPath(path string) *Result {
 	req.SetRequestURI(fullURL)
 	req.Header.SetMethod("GET")
 
-	// 随机User-Agent
-	// User-Agent will be loaded from data/user-agents.txt
-	// Ensure userAgents is loaded in the NewEngine or relevant initialization part
 	if len(s.UserAgents) > 0 {
-		// rand.Seed(time.Now().UnixNano()) // rand.Seed 应该在程序启动时调用一次
 		req.Header.SetUserAgent(s.UserAgents[rand.Intn(len(s.UserAgents))])
 	} else {
-		// Fallback or error handling if userAgents are not loaded
 		req.Header.SetUserAgent("Mozilla/5.0 (compatible; DirAiScan/1.0)")
-	}
-
-	// 速率限制
-	if s.RateLimit != nil {
-		s.RateLimit.Take()
 	}
 
 	start := time.Now()
 	err := s.Client.DoTimeout(req, resp, s.Timeout)
 	responseTime := time.Since(start)
-
 	if err != nil {
-		// 处理错误，例如超时、连接问题等
-		// fmt.Printf("Error scanning %s: %v\n", fullURL, err)
-		return nil
+		return scanTaskResult{}, err
 	}
 
 	statusCode := resp.StatusCode()
 	contentLength := len(resp.Body())
 
-	// 检查排除状态码
 	if s.ExcludeStatus[statusCode] {
-		return nil
+		return scanTaskResult{}, nil
 	}
-
-	// 检查排除大小
 	if s.ExcludeSize > 0 && contentLength == s.ExcludeSize {
-		return nil
+		return scanTaskResult{}, nil
 	}
 
-	// 检查无效签名
 	bodyHash := utils.HashMD5(resp.Body())
 	for _, sig := range s.InvalidSignatures {
-		if sig.StatusCode == statusCode && sig.ContentLength == contentLength && sig.BodyHash == bodyHash {
-			return nil
+		if sig.StatusCode == statusCode && sig.BodyHash == bodyHash {
+			return scanTaskResult{}, nil
 		}
 	}
 
-	// 检查是否是期望的状态码
 	if len(s.StatusCodes) > 0 && !s.StatusCodes[statusCode] {
-		return nil
+		return scanTaskResult{}, nil
 	}
 
 	headers := make(map[string]string)
@@ -415,13 +623,12 @@ func (s *Scanner) scanPath(path string) *Result {
 		headers[string(key)] = string(value)
 	})
 
-	// 技术栈识别
 	var techStack []string
 	if s.TechDetect != "none" {
 		techStack = DetectTech(resp.Body(), headers, s.TechDetect)
 	}
 
-	return &Result{
+	result := &Result{
 		URL:           fullURL,
 		StatusCode:    statusCode,
 		ContentLength: int64(contentLength),
@@ -430,6 +637,91 @@ func (s *Scanner) scanPath(path string) *Result {
 		TechStack:     techStack,
 		BodyHash:      bodyHash,
 	}
+
+	out := scanTaskResult{result: result}
+
+	// 需要 JS 分析时才保留响应体（截断，避免内存与 JSON 膨胀）
+	if s.JSAnalysis && IsJSContent(headers["Content-Type"], fullURL) {
+		body := make([]byte, len(resp.Body()))
+		copy(body, resp.Body())
+		out.body = body
+		if len(body) > maxJSBodyLen {
+			body = body[:maxJSBodyLen]
+		}
+		result.Body = string(body)
+		result.JSEndpoints = ExtractJSEndpoints(out.body, hostnameOf(fullURL))
+	}
+
+	return out, nil
+}
+
+// looksLikeDirectory 判断一个命中结果是否应作为目录继续递归
+func looksLikeDirectory(target string, r *Result) bool {
+	if r == nil {
+		return false
+	}
+	// 2xx/3xx 视为有效资源；401/403 说明资源被保护但大概率存在，也值得递归
+	if r.StatusCode < 200 || (r.StatusCode >= 400 && r.StatusCode != 401 && r.StatusCode != 403) {
+		return false
+	}
+	p := pathOfURL(target)
+	if strings.HasSuffix(p, "/") {
+		return true
+	}
+	return !fileExtRe.MatchString(p)
+}
+
+// rootURL 返回 scheme://host 形式的站点根
+func rootURL(target string) string {
+	if !strings.HasPrefix(target, "http://") && !strings.HasPrefix(target, "https://") {
+		target = "http://" + target
+	}
+	u, err := url.Parse(target)
+	if err != nil || u.Host == "" {
+		return strings.TrimRight(target, "/")
+	}
+	return u.Scheme + "://" + u.Host
+}
+
+// hostnameOf 提取 URL 的 host 部分（不含端口）
+func hostnameOf(target string) string {
+	u, err := url.Parse(target)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
+// pathOfURL 提取 URL 的路径部分（不含 scheme/host/query）
+func pathOfURL(target string) string {
+	if i := strings.Index(target, "://"); i >= 0 {
+		target = target[i+3:]
+	}
+	if i := strings.Index(target, "/"); i >= 0 {
+		target = target[i:]
+	} else {
+		return "/"
+	}
+	if i := strings.IndexAny(target, "?#"); i >= 0 {
+		target = target[:i]
+	}
+	return target
+}
+
+// joinPath 把目录 base 与词拼接为干净 URL（避免出现 // 或漏 / ）
+func joinPath(base, word string) string {
+	return strings.TrimRight(base, "/") + "/" + strings.TrimPrefix(word, "/")
+}
+
+// ensureTrailingSlash 确保 URL 以 / 结尾
+func ensureTrailingSlash(target string) string {
+	if i := strings.IndexAny(target, "?#"); i >= 0 {
+		target = target[:i]
+	}
+	if strings.HasSuffix(target, "/") {
+		return target
+	}
+	return target + "/"
 }
 
 // DetectTech 识别技术栈

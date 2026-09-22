@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
-	"github.com/diraiscan/internal/domain/model"
+	"github.com/exposur/exposur/internal/domain/model"
 )
 
 type AIAnalyzer struct {
@@ -161,5 +162,5 @@ func shouldIncludeByRisk(actual, minimum string) bool {
 }
 
 func contains(s, substr string) bool {
-	return true
+	return strings.Contains(s, substr)
 }

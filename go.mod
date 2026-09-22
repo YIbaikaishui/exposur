@@ -1,4 +1,4 @@
-module github.com/diraiscan
+module github.com/exposur/exposur
 
 go 1.23.0
 

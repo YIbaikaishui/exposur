@@ -6,9 +6,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/diraiscan/cmd"
-	"github.com/diraiscan/internal/pkg/config"
-	"github.com/diraiscan/internal/pkg/utils"
+	"github.com/exposur/exposur/cmd"
+	"github.com/exposur/exposur/internal/pkg/config"
+	"github.com/exposur/exposur/internal/pkg/utils"
 
 	"github.com/joho/godotenv"
 )
