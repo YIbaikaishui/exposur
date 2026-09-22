@@ -30,7 +30,7 @@ exposur 换了一个赛道：**不拼词表总量，拼供给面覆盖度与输�
 ### 构建
 
 ```bash
-git clone https://github.com/YIbaikaishui/dirAi-Scan.git
+git clone https://github.com/YIbaikaishui/exposur.git
 cd exposur
 go build -o exposur .
 ```
@@ -194,5 +194,5 @@ go test ./...     # 运行测试
 
 ## 联系方式
 
-- 项目主页：<https://github.com/YIbaikaishui/dirAi-Scan>
-- 问题反馈：[Issues](https://github.com/YIbaikaishui/dirAi-Scan/issues)
+- 项目主页：<https://github.com/YIbaikaishui/exposur>
+- 问题反馈：[Issues](https://github.com/YIbaikaishui/exposur/issues)
