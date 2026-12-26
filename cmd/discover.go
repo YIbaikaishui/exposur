@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/exposur/exposur/internal/domain/surface"
-	"github.com/exposur/exposur/internal/pkg/utils"
+	"github.com/YIbaikaishui/exposur/internal/domain/surface"
+	"github.com/YIbaikaishui/exposur/internal/pkg/utils"
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"

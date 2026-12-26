@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/exposur/exposur/internal/domain/model"
-	"github.com/exposur/exposur/internal/pkg/utils"
+	"github.com/YIbaikaishui/exposur/internal/domain/model"
+	"github.com/YIbaikaishui/exposur/internal/pkg/utils"
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
@@ -322,7 +322,8 @@ func loadWordlistFile(path string) ([]string, error) {
 	return lines, scanner.Err()
 }
 
-// loadDataDir 加载 ./data 下全部 .txt 字典
+// loadDataDir 加载 ./data 下全部路径字典 .txt。
+// User-Agent 列表与状态码黑名单不是扫描路径，需排除，否则会被当作 URL 请求。
 func loadDataDir() ([]string, error) {
 	dataDir := "./data"
 	files, err := os.ReadDir(dataDir)
@@ -336,6 +337,9 @@ func loadDataDir() ([]string, error) {
 		if file.IsDir() || !strings.HasSuffix(file.Name(), ".txt") {
 			continue
 		}
+		if isNonWordlistFile(file.Name()) {
+			continue
+		}
 		lines, err := loadWordlistFile(filepath.Join(dataDir, file.Name()))
 		if err != nil {
 			utils.Error("读取文件内容失败", zap.String("file", file.Name()), zap.Error(err))
@@ -344,6 +348,14 @@ func loadDataDir() ([]string, error) {
 		paths = append(paths, lines...)
 	}
 	return paths, nil
+}
+
+// isNonWordlistFile 判断 data 下的文件是否不属于扫描路径字典
+func isNonWordlistFile(name string) bool {
+	if strings.EqualFold(name, "user-agents.txt") {
+		return true
+	}
+	return strings.HasSuffix(name, "_blacklist.txt")
 }
 
 // collectTargetsFrom 按 url > -C 文件 > stdin 的优先级收集目标

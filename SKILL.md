@@ -82,7 +82,7 @@ exposur discover -u https://target --proxy http://127.0.0.1:8080
 
 ## 与目录扫描器的关系
 
-exposur **不追求词表规模**。discover 默认只探测约 130 条高价值模式（泄露/规范/调试台）。
+exposur **不追求词表规模**。discover 默认只探测约 115 条高价值模式（泄露/规范/调试台）。
 如需传统目录暴力扫描（递归/校准/JS 提取），使用 `exposur scan -u http://target -x php,bak --depth 2`，
 它是 discover 管线内部的底层能力，不建议作为主入口。
 

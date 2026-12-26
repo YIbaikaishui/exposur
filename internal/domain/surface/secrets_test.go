@@ -6,9 +6,11 @@ import (
 )
 
 // 测试密钥全部运行时拼接，避免源码中出现完整格式串（触发 secret scanning）
-func fakeAWSKey() string    { return "AKIA" + "IOSFODNN7EXAMPLE" }
-func fakeGHPAT() string     { return "ghp_" + "wWPw5k4aXcaT4fNP0UcnZwJUVFk6LO0pINUa" }
-func fakeSlackHook() string { return "https://hooks.slack.com/" + "services/T00000000/B00000000/abcdefghijklmnopqrstuvwx" }
+func fakeAWSKey() string { return "AKIA" + "IOSFODNN7EXAMPLE" }
+func fakeGHPAT() string  { return "ghp_" + "wWPw5k4aXcaT4fNP0UcnZwJUVFk6LO0pINUa" }
+func fakeSlackHook() string {
+	return "https://hooks.slack.com/" + "services/T00000000/B00000000/abcdefghijklmnopqrstuvwx"
+}
 
 var sampleJSWithSecrets = "const awsKey = \"" + fakeAWSKey() + "\";\n" +
 	"const gh = \"" + fakeGHPAT() + "\";\n" +
@@ -51,6 +53,25 @@ func TestScanSecretsMasksValues(t *testing.T) {
 	}
 	if !strings.HasPrefix(matched, "AKIAIO") {
 		t.Errorf("脱敏应保留前缀: %s", matched)
+	}
+}
+
+// 回归测试：Evidence.Details["context"] 不能带回完整密钥
+func TestScanSecretsContextIsRedacted(t *testing.T) {
+	key := fakeAWSKey()
+	findings := ScanSecrets("const k=\""+key+"\";", "http://x.com/a.js")
+	if len(findings) == 0 {
+		t.Fatal("应发现 AWS key")
+	}
+	ctx, _ := findings[0].Evidence.Details["context"].(string)
+	if ctx == "" {
+		t.Fatal("context 不应为空")
+	}
+	if strings.Contains(ctx, key) {
+		t.Errorf("context 泄露了完整密钥: %s", ctx)
+	}
+	if !strings.Contains(ctx, findings[0].Evidence.Matched) {
+		t.Errorf("context 应包含脱敏后的值，got %q (matched=%q)", ctx, findings[0].Evidence.Matched)
 	}
 }
 

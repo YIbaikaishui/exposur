@@ -120,7 +120,9 @@ func ScanSecrets(content, sourceURL string) []Finding {
 			seen[key] = true
 
 			lineNo := findLine(lines, value)
-			context := lineContext(lines, lineNo)
+			masked := maskSecret(value)
+			// 上下文同样要脱敏：否则 matched 打码而 context 原文带出完整密钥
+			context := redactSecret(lineContext(lines, lineNo), value, masked)
 
 			steps := []NextStep{{
 				Action:      "exploit-candidate",
@@ -136,7 +138,7 @@ func ScanSecrets(content, sourceURL string) []Finding {
 				Confidence: 0.85,
 				Source:     "secret_scan",
 				Evidence: Evidence{
-					Matched: maskSecret(value),
+					Matched: masked,
 					Details: map[string]interface{}{
 						"rule":    rule.Name,
 						"line":    lineNo + 1,
@@ -179,4 +181,13 @@ func maskSecret(v string) string {
 		return v[:2] + "****"
 	}
 	return v[:6] + "****" + v[len(v)-2:]
+}
+
+// redactSecret 把上下文里出现的完整密钥替换为脱敏值，避免 matched 打码、
+// 上下文却原文泄露。value 为原文，masked 为对应的脱敏输出。
+func redactSecret(context, value, masked string) string {
+	if value == "" || !strings.Contains(context, value) {
+		return context
+	}
+	return strings.ReplaceAll(context, value, masked)
 }

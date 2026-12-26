@@ -6,9 +6,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/exposur/exposur/cmd"
-	"github.com/exposur/exposur/internal/pkg/config"
-	"github.com/exposur/exposur/internal/pkg/utils"
+	"github.com/YIbaikaishui/exposur/cmd"
+	"github.com/YIbaikaishui/exposur/internal/pkg/config"
+	"github.com/YIbaikaishui/exposur/internal/pkg/utils"
 
 	"github.com/joho/godotenv"
 )

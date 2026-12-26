@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/exposur/exposur/internal/domain/model"
+	"github.com/YIbaikaishui/exposur/internal/domain/model"
 )
 
 type AIAnalyzer struct {

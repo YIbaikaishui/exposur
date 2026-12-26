@@ -1,66 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg"
-     width="1200" height="240" viewBox="0 0 1200 240"
-     role="img" aria-labelledby="pipe-title pipe-desc">
-  <title id="pipe-title">扫描管线：从字典到 AI 风险分级的五个阶段</title>
-  <desc id="pipe-desc">依次为字典加载、并发扫描、过滤去重、JSON 输出与可选的本地 AI 分析。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320"
+     role="img" aria-labelledby="pipe-title pipe-desc" lang="zh-CN">
+  <title id="pipe-title">exposur discover 的五段发现管线：入口画像、校准、模式探测、规范与密钥与 JS 深挖、输出契约</title>
+  <desc id="pipe-desc">从左到右依次为：入口画像与目标解析；通配与软 404 校准；115 条高价值模式并发探测；对命中响应做 Swagger/OpenAPI/GraphQL 解析、密钥扫描与 JS 深挖；去重排序后按严重级降序输出为带 next_steps 的 Finding JSON Lines。</desc>
 
-  <rect width="1200" height="240" rx="20" fill="#0B0E14"/>
+  <rect width="1200" height="320" rx="28" fill="#0B0C10"/>
+  <rect x="0.5" y="0.5" width="1199" height="319" rx="27.5" fill="none" stroke="#1E2029" stroke-width="1"/>
 
-  <!-- caption -->
-  <rect x="56" y="40" width="4" height="16" fill="#3AC6E0"/>
-  <text x="70" y="56" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-        font-size="20" letter-spacing="3" fill="#3AC6E0">SCAN PIPELINE</text>
-  <text x="1130" y="56" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-        font-size="18" fill="#8B949E">diraiscan scan -u &lt;target&gt;</text>
+  <g id="caption" font-family="ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Consolas, monospace">
+    <rect x="56" y="42" width="4" height="16" fill="#B98CFF"/>
+    <text x="70" y="56" font-size="18" font-weight="600" letter-spacing="1.6" fill="#8A8F9C">DISCOVER PIPELINE</text>
+    <text x="1144" y="56" font-size="18" text-anchor="end" fill="#737887">exposur discover -u &lt;target&gt;</text>
+  </g>
 
-  <!-- stage boxes -->
-  <g id="stages">
+  <g id="stages" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', sans-serif">
     <g>
-      <rect x="68" y="88" width="184" height="120" rx="12" fill="#10151D" stroke="#21262D"/>
-      <text x="86" y="122" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#3AC6E0">01</text>
-      <text x="86" y="154" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif" font-size="22" font-weight="700" fill="#E6EDF3">字典加载</text>
-      <text x="86" y="182" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8B949E">data/*.txt</text>
-      <text x="86" y="202" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8B949E">9.8k 条路径</text>
+      <rect x="56" y="96" width="200" height="152" rx="14" fill="#101116" stroke="#232631"/>
+      <text x="76" y="130" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="19" fill="#B98CFF">01</text>
+      <text x="76" y="166" font-size="22" font-weight="700" fill="#ECEAF2">入口画像</text>
+      <text x="76" y="198" font-size="17" fill="#9AA0AE">标题 · Server 指纹</text>
+      <text x="76" y="224" font-size="17" fill="#9AA0AE">登录页 · 脚本 · TLS</text>
     </g>
+
     <g>
-      <rect x="288" y="88" width="184" height="120" rx="12" fill="#10151D" stroke="#21262D"/>
-      <text x="306" y="122" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#3AC6E0">02</text>
-      <text x="306" y="154" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif" font-size="22" font-weight="700" fill="#E6EDF3">并发扫描</text>
-      <text x="306" y="182" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8B949E">worker pool</text>
-      <text x="306" y="202" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8B949E">50 workers</text>
+      <rect x="284" y="96" width="200" height="152" rx="14" fill="#101116" stroke="#232631"/>
+      <text x="304" y="130" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="19" fill="#B98CFF">02</text>
+      <text x="304" y="166" font-size="22" font-weight="700" fill="#ECEAF2">校准</text>
+      <text x="304" y="198" font-size="17" fill="#9AA0AE">随机路径探测</text>
+      <text x="304" y="224" font-size="17" fill="#9AA0AE">过滤 SPA 通配 / 软 404</text>
     </g>
+
     <g>
-      <rect x="508" y="88" width="184" height="120" rx="12" fill="#10151D" stroke="#21262D"/>
-      <text x="526" y="122" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#3AC6E0">03</text>
-      <text x="526" y="154" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif" font-size="22" font-weight="700" fill="#E6EDF3">过滤去重</text>
-      <text x="526" y="182" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8B949E">状态码 · 大小</text>
-      <text x="526" y="202" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8B949E">MD5 指纹</text>
+      <rect x="512" y="96" width="200" height="152" rx="14" fill="#101116" stroke="#232631"/>
+      <text x="532" y="130" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="19" fill="#B98CFF">03</text>
+      <text x="532" y="166" font-size="22" font-weight="700" fill="#ECEAF2">模式探测</text>
+      <text x="532" y="198" font-size="17" fill="#9AA0AE">115 条高价值模式</text>
+      <text x="532" y="224" font-size="17" fill="#9AA0AE">并发 · 每条带判据</text>
     </g>
+
     <g>
-      <rect x="728" y="88" width="184" height="120" rx="12" fill="#10151D" stroke="#21262D"/>
-      <text x="746" y="122" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#3AC6E0">04</text>
-      <text x="746" y="154" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif" font-size="22" font-weight="700" fill="#E6EDF3">JSON 输出</text>
-      <text x="746" y="182" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8B949E">results/</text>
-      <text x="746" y="202" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8B949E">实时彩色打印</text>
+      <rect x="740" y="96" width="200" height="152" rx="14" fill="#101116" stroke="#232631"/>
+      <text x="760" y="130" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="19" fill="#B98CFF">04</text>
+      <text x="760" y="166" font-size="22" font-weight="700" fill="#ECEAF2">内容深挖</text>
+      <text x="760" y="198" font-size="17" fill="#9AA0AE">OpenAPI / GraphQL</text>
+      <text x="760" y="224" font-size="17" fill="#9AA0AE">密钥 · JS 接口</text>
     </g>
+
     <g>
-      <rect x="948" y="88" width="184" height="120" rx="12" fill="#10151D" stroke="#21262D" stroke-dasharray="6 5"/>
-      <text x="966" y="122" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#3AC6E0">05</text>
-      <text x="966" y="154" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif" font-size="22" font-weight="700" fill="#E6EDF3">AI 分析</text>
-      <text x="966" y="182" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8B949E">Ollama</text>
-      <text x="966" y="202" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8B949E">可选 · 风险分级</text>
+      <rect x="968" y="96" width="176" height="152" rx="14" fill="#141020" stroke="#3A2C5C"/>
+      <text x="988" y="130" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="19" fill="#B98CFF">05</text>
+      <text x="988" y="166" font-size="22" font-weight="700" fill="#ECEAF2">输出契约</text>
+      <text x="988" y="198" font-size="17" fill="#9AA0AE">去重 · 严重级降序</text>
+      <text x="988" y="224" font-size="17" fill="#9AA0AE">JSONL + next_steps</text>
     </g>
   </g>
 
-  <!-- connectors -->
-  <g id="connectors" stroke="#8B949E" stroke-width="2" fill="none" stroke-linecap="round">
-    <path d="M 258 148 L 272 148"/>
-    <path d="M 266 141 L 278 148 L 266 155"/>
-    <path d="M 478 148 L 492 148"/>
-    <path d="M 486 141 L 498 148 L 486 155"/>
-    <path d="M 698 148 L 712 148"/>
-    <path d="M 706 141 L 718 148 L 706 155"/>
-    <path d="M 918 148 L 932 148"/>
-    <path d="M 926 141 L 938 148 L 926 155"/>
-</g>
+  <g id="connectors" stroke="#5B4B7E" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 258 172 L 274 172"/><path d="M 266 166 L 274 172 L 266 178"/>
+    <path d="M 486 172 L 502 172"/><path d="M 494 166 L 502 172 L 494 178"/>
+    <path d="M 714 172 L 730 172"/><path d="M 722 166 L 730 172 L 722 178"/>
+    <path d="M 942 172 L 958 172"/><path d="M 950 166 L 958 172 L 950 178"/>
+  </g>
 </svg>

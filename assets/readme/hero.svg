@@ -1,71 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg"
-     width="1200" height="384" viewBox="0 0 1200 384"
-     role="img" aria-labelledby="hero-title hero-desc">
-  <title id="hero-title">DirAI-Scan — 字典驱动的高并发 Web 目录扫描器</title>
-  <desc id="hero-desc">左侧为项目名称与一句话介绍，右侧终端窗口展示按状态码着色的实时扫描输出示例。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460"
+     role="img" aria-labelledby="hero-title hero-desc" lang="zh-CN">
+  <title id="hero-title">exposur：面向 AI Agent 的 Web 供给面发现引擎——一条命令返回带 severity 与 next_steps 的结构化发现</title>
+  <desc id="hero-desc">深色卡片。左侧是项目名 exposur、定位说明与能力标签；右侧终端面板展示一次 discover 的发现列表，critical 级别的 .env、.git、密钥命中以红色标注，high 级别以橙色标注。示例输出来自 2026-12-26 对本地授权靶场的实测快照，目标地址已替换为占位符。</desc>
 
   <defs>
-    <linearGradient id="scan-sweep" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#3AC6E0" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="#3AC6E0" stop-opacity="1"/>
-    </linearGradient>
+    <radialGradient id="ambient" cx="0.06" cy="0" r="0.74">
+      <stop offset="0" stop-color="#B98CFF" stop-opacity="0.12"/>
+      <stop offset="0.55" stop-color="#B98CFF" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#B98CFF" stop-opacity="0"/>
+    </radialGradient>
   </defs>
 
-  <!-- canvas -->
-  <rect width="1200" height="384" rx="20" fill="#0B0E14"/>
-
-  <!-- identity block -->
-  <g id="identity">
-    <rect x="56" y="73" width="4" height="16" fill="#3AC6E0"/>
-    <text x="70" y="89" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-          font-size="20" letter-spacing="3" fill="#3AC6E0">WEB DIRECTORY SCANNER · GO 1.23+</text>
-
-    <text x="56" y="158" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif"
-          font-size="66" font-weight="700" fill="#E6EDF3">DirAI-<tspan fill="#3AC6E0">Scan</tspan></text>
-
-    <text x="56" y="206" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif"
-          font-size="26" fill="#C9D1D9">字典驱动的高并发 Web 目录扫描器</text>
-
-    <text x="56" y="240" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif"
-          font-size="20" fill="#8B949E">可选接入本地 Ollama 模型，对扫描结果做 AI 风险分级</text>
-
-    <g id="chips" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#C9D1D9">
-      <rect x="56" y="264" width="110" height="30" rx="15" fill="#10151D" stroke="#21262D"/>
-      <text x="71" y="284">fasthttp</text>
-      <rect x="178" y="264" width="143" height="30" rx="15" fill="#10151D" stroke="#21262D"/>
-      <text x="193" y="284">worker pool</text>
-      <rect x="333" y="264" width="143" height="30" rx="15" fill="#10151D" stroke="#21262D"/>
-      <text x="348" y="284">UA rotation</text>
-      <rect x="488" y="264" width="114" height="30" rx="15" fill="#10151D" stroke="#21262D"/>
-      <text x="503" y="284">JSON 输出</text>
-    </g>
-
-    <text x="56" y="330" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-          font-size="18" fill="#8B949E">MIT · cobra + viper + zap · Go 1.23</text>
+  <g id="canvas">
+    <rect width="1200" height="460" rx="28" fill="#0B0C10"/>
+    <rect width="1200" height="460" rx="28" fill="url(#ambient)"/>
+    <rect x="0.5" y="0.5" width="1199" height="459" rx="27.5" fill="none" stroke="#1E2029" stroke-width="1"/>
   </g>
 
-  <!-- terminal proof -->
-  <g id="terminal">
-    <rect x="648" y="52" width="496" height="280" rx="12" fill="#10151D" stroke="#21262D"/>
-    <line x1="648" y1="88" x2="1144" y2="88" stroke="#21262D"/>
-    <circle cx="672" cy="70" r="5" fill="#F85149"/>
-    <circle cx="692" cy="70" r="5" fill="#D29922"/>
-    <circle cx="712" cy="70" r="5" fill="#3FB950"/>
-    <text x="732" y="76" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-          font-size="18" fill="#8B949E">diraiscan — scan</text>
+  <g id="title-block" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif">
+    <circle cx="62" cy="61" r="4" fill="#B98CFF"/>
+    <text x="78" y="67" font-size="18" font-weight="600" letter-spacing="1.6" fill="#8A8F9C">AGENT-FACING SURFACE DISCOVERY · GO 1.23+</text>
 
-    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20">
-      <text x="676" y="124"><tspan fill="#3AC6E0">$ </tspan><tspan fill="#E6EDF3">scan -u https://target</tspan></text>
-      <rect x="1020" y="107" width="10" height="20" fill="#3AC6E0"/>
+    <text x="53" y="148" font-size="64" font-weight="700" letter-spacing="-1.5" fill="#F3F1F8">exposur</text>
 
-      <text x="676" y="158" fill="#8B949E">[进度] 100.00% (9823/9823)</text>
-      <rect x="676" y="170" width="380" height="6" rx="3" fill="#21262D"/>
-      <rect x="676" y="170" width="380" height="6" rx="3" fill="url(#scan-sweep)"/>
+    <text x="57" y="204" font-size="24" fill="#C4C1CC">给一个<tspan fill="#F3F1F8" font-weight="700">已授权</tspan>目标，一次拿回完整供给面画像：</text>
+    <text x="57" y="238" font-size="24" fill="#C4C1CC">画像、泄露、API 规范、密钥、JS 接口。</text>
 
-      <text x="676" y="204"><tspan fill="#3FB950">✓ </tspan><tspan fill="#3FB950">[200]</tspan><tspan fill="#E6EDF3"> /admin</tspan><tspan fill="#8B949E"> (12.4KB)</tspan></text>
-      <text x="676" y="236"><tspan fill="#D29922">⚠ </tspan><tspan fill="#D29922">[403]</tspan><tspan fill="#E6EDF3"> /.env</tspan><tspan fill="#8B949E"> (412B)</tspan></text>
-      <text x="676" y="268"><tspan fill="#F85149">✗ </tspan><tspan fill="#F85149">[500]</tspan><tspan fill="#E6EDF3"> /api/v2</tspan><tspan fill="#8B949E"> (3.1KB)</tspan></text>
-      <text x="676" y="300" fill="#8B949E">→ results/scan_results.json</text>
+    <text x="57" y="280" font-family="ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Consolas, 'Cascadia Mono', monospace"
+          font-size="19" fill="#7E8493">每条发现自带 severity / confidence / next_steps</text>
+
+    <g id="chips" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="17" fill="#C4C1CC">
+      <rect x="56" y="302" width="132" height="32" rx="16" fill="#111217" stroke="#242732"/>
+      <text x="70" y="323">115 条模式</text>
+      <rect x="196" y="302" width="166" height="32" rx="16" fill="#111217" stroke="#242732"/>
+      <text x="212" y="323">18 条密钥规则</text>
+      <rect x="374" y="302" width="132" height="32" rx="16" fill="#111217" stroke="#242732"/>
+      <text x="390" y="323">JSON Lines</text>
     </g>
+  </g>
+
+  <g id="terminal" font-family="ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Consolas, 'Cascadia Mono', monospace">
+    <rect x="676" y="36" width="468" height="304" rx="16" fill="#101116" stroke="#22242E" stroke-width="1"/>
+
+    <text x="704" y="67" font-size="18" fill="#737887">exposur — discover</text>
+    <text x="1116" y="67" font-size="17" text-anchor="end" fill="#9AA0AE">authorized fixture</text>
+    <line x1="676.5" y1="86" x2="1143.5" y2="86" stroke="#22242E" stroke-width="1"/>
+
+    <text x="704" y="118" font-size="19"><tspan fill="#B98CFF">$ </tspan><tspan fill="#ECEAF2">exposur discover -u &lt;target&gt; -o -</tspan></text>
+
+    <text x="704" y="152" font-size="18" fill="#8A8F9C">发现 11 条 · 用时 122 ms · 零配置</text>
+
+    <g font-size="19">
+      <text x="704" y="190" fill="#FF7B72" font-weight="700">[CRITICAL]</text>
+      <text x="830" y="190" fill="#ECEAF2">环境变量泄露</text>
+      <text x="1116" y="190" font-size="17" text-anchor="end" fill="#8A8F9C">/.env</text>
+
+      <text x="704" y="222" fill="#FF7B72" font-weight="700">[CRITICAL]</text>
+      <text x="830" y="222" fill="#ECEAF2">Git 仓库泄露</text>
+      <text x="1116" y="222" font-size="17" text-anchor="end" fill="#8A8F9C">/.git/HEAD</text>
+
+      <text x="704" y="254" fill="#FF7B72" font-weight="700">[CRITICAL]</text>
+      <text x="830" y="254" fill="#ECEAF2">AWS AK 硬编码</text>
+      <text x="1116" y="254" font-size="17" text-anchor="end" fill="#8A8F9C">app.js</text>
+
+      <text x="704" y="286" fill="#F0A85C" font-weight="700">[HIGH]</text>
+      <text x="830" y="286" fill="#ECEAF2">Swagger 暴露</text>
+      <text x="1116" y="286" font-size="17" text-anchor="end" fill="#8A8F9C">/swagger.json</text>
+    </g>
+
+    <line x1="676.5" y1="304" x2="1143.5" y2="304" stroke="#22242E" stroke-width="1"/>
+    <text x="704" y="326" font-size="17" fill="#9AA0AE">→ next_steps: fetch · parse · probe</text>
+  </g>
+
+  <g id="command-bar" font-family="ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Consolas, 'Cascadia Mono', monospace">
+    <rect x="56" y="368" width="1088" height="56" rx="12" fill="#101116" stroke="#232631" stroke-width="1"/>
+    <text x="84" y="403" font-size="22" font-weight="700" fill="#B98CFF">$</text>
+    <text x="110" y="403" font-size="21" fill="#ECEAF2">exposur discover -u &lt;target&gt; -o - | jq .</text>
+    <text x="1118" y="402" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" text-anchor="end" fill="#7E8493">管道即用</text>
   </g>
 </svg>

@@ -83,7 +83,7 @@ type NextStep struct {
 }
 
 // Pattern 一条高价值探测模式。
-// 不拼词表总量，只保留高命中/高价值的模式（默认 ~200 条）。
+// 不拼词表总量，只保留高命中/高价值的模式（默认 115 条）。
 type Pattern struct {
 	Path     string   `json:"path"` // 相对路径，如 /.git/HEAD
 	Category Category `json:"category"`

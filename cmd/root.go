@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/exposur/exposur/internal/domain/model"
+	"github.com/YIbaikaishui/exposur/internal/domain/model"
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
@@ -93,7 +93,7 @@ func init() {
 		Use:   "version",
 		Short: "显示版本信息",
 		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Printf("DirAI-Scan 版本 %s\n", version)
+			fmt.Fprintf(cmd.OutOrStdout(), "exposur 版本 %s\n", version)
 		},
 	})
 }

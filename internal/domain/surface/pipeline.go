@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/exposur/exposur/internal/domain/model"
-	"github.com/exposur/exposur/internal/pkg/utils"
+	"github.com/YIbaikaishui/exposur/internal/domain/model"
+	"github.com/YIbaikaishui/exposur/internal/pkg/utils"
 )
 
 // Options 供给面发现配置
