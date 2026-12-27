@@ -5,6 +5,7 @@
 <p align="center"><sub>图示为 2026-12-26 对本地授权靶场的实测输出，目标地址以 <code>&lt;target&gt;</code> 占位。</sub></p>
 
 <p align="center">
+  <img src="assets/logo.svg" width="52" height="52" alt="exposur logo"><br>
   <strong>一次调用，拿回目标的完整暴露画像。</strong><br>
   入口画像、泄露、API 规范、密钥、JS 接口——每条发现自带 severity 与 next_steps，Agent 拿到就能决策下一步。
 </p>
